@@ -16,7 +16,7 @@ locals {
 }
 
 resource "aws_lb_target_group" "main" {
-  count = var.create_lb ? length(var.target_groups) : 0
+  count = var.create ? length(var.target_groups) : 0
 
   name             = format("%s-%s", var.context.project, lookup(var.target_groups[count.index], "name", "tg"))
   vpc_id           = var.vpc_id
@@ -73,7 +73,7 @@ resource "aws_lb_target_group" "main" {
 }
 
 resource "aws_lb_target_group_attachment" "this" {
-  for_each = var.create_lb && local.target_group_attachments != null ? local.target_group_attachments : {}
+  for_each = var.create && local.target_group_attachments != null ? local.target_group_attachments : {}
 
   target_group_arn  = aws_lb_target_group.main[each.value.tg_index].arn
   target_id         = each.value.target_id

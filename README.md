@@ -39,13 +39,14 @@ No modules.
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_access_logs"></a> [access\_logs](#input\_access\_logs) | Map containing access logging configuration for load balancer.<br/><br/>  access\_logs = {<br/>      enabled = true<br/>      bucket  = "<PREFIX>-alb-access-logs-s3"<br/>      prefix  = "AWSLogs/<ACCOUNT\_ID>/elasticloadbalancing/<REGION>/"<br/>  } | `map(string)` | `{}` | no |
 | <a name="input_context"></a> [context](#input\_context) | Provides standardized naming policy and attribute information for data source reference to define cloud resources for a Project. | <pre>object({<br/>    project     = string<br/>    name_prefix = string<br/>    domain      = string<br/>    pri_domain  = string<br/>    tags        = map(string)<br/>  })</pre> | n/a | yes |
-| <a name="input_create_lb"></a> [create\_lb](#input\_create\_lb) | Controls if the Load Balancer should be created | `bool` | `true` | no |
+| <a name="input_create"></a> [create](#input\_create) | Controls if the Load Balancer should be created | `bool` | `true` | no |
 | <a name="input_drop_invalid_header_fields"></a> [drop\_invalid\_header\_fields](#input\_drop\_invalid\_header\_fields) | Indicates whether invalid header fields are dropped in application load balancers. Defaults to false. | `bool` | `false` | no |
 | <a name="input_enable_cross_zone_load_balancing"></a> [enable\_cross\_zone\_load\_balancing](#input\_enable\_cross\_zone\_load\_balancing) | Indicates whether cross zone load balancing should be enabled in application load balancers. | `bool` | `false` | no |
 | <a name="input_enable_deletion_protection"></a> [enable\_deletion\_protection](#input\_enable\_deletion\_protection) | If true, deletion of the load balancer will be disabled via the AWS API. This will prevent Terraform from deleting the load balancer. Defaults to false. | `bool` | `false` | no |
 | <a name="input_enable_http2"></a> [enable\_http2](#input\_enable\_http2) | Indicates whether HTTP/2 is enabled in application load balancers. | `bool` | `true` | no |
 | <a name="input_enforce_security_group_inbound_rules_on_private_link_traffic"></a> [enforce\_security\_group\_inbound\_rules\_on\_private\_link\_traffic](#input\_enforce\_security\_group\_inbound\_rules\_on\_private\_link\_traffic) | Indicates whether inbound security group rules are enforced for traffic originating from a PrivateLink. Only valid for Load Balancers of type network. The possible values are on and off. | `string` | `"on"` | no |
 | <a name="input_extra_ssl_certs"></a> [extra\_ssl\_certs](#input\_extra\_ssl\_certs) | A list of maps describing any extra SSL certificates to apply to the HTTPS listeners. Required key/values: certificate\_arn, https\_listener\_index (the index of the listener within https\_listeners which the cert applies toward). | `list(map(string))` | `[]` | no |
+| <a name="input_fullname"></a> [fullname](#input\_fullname) | The full name of Load Balancer. If set, it overrides the naming rule ({name\_prefix}-{name}-{alb\|nlb}). Use it to manage an existing Load Balancer which does not follow the naming rule. | `string` | `null` | no |
 | <a name="input_http_tcp_listener_rules"></a> [http\_tcp\_listener\_rules](#input\_http\_tcp\_listener\_rules) | A list of maps describing the Listener Rules for this ALB. Required key/values: actions, conditions. Optional key/values: priority, http\_tcp\_listener\_index (default to http\_tcp\_listeners[count.index]) | `any` | `[]` | no |
 | <a name="input_http_tcp_listener_rules_tags"></a> [http\_tcp\_listener\_rules\_tags](#input\_http\_tcp\_listener\_rules\_tags) | A map of tags to add to all http listener rules | `map(string)` | `{}` | no |
 | <a name="input_http_tcp_listeners"></a> [http\_tcp\_listeners](#input\_http\_tcp\_listeners) | A list of maps describing the HTTP listeners or TCP ports for this ALB. Required key/values: port, protocol. Optional key/values: target\_group\_index (defaults to http\_tcp\_listeners[count.index]) | `any` | `[]` | no |
@@ -57,16 +58,16 @@ No modules.
 | <a name="input_idle_timeout"></a> [idle\_timeout](#input\_idle\_timeout) | The time in seconds that the connection is allowed to be idle. | `number` | `60` | no |
 | <a name="input_internal"></a> [internal](#input\_internal) | Boolean determining if the load balancer is internal or externally facing. | `bool` | `false` | no |
 | <a name="input_ip_address_type"></a> [ip\_address\_type](#input\_ip\_address\_type) | The type of IP addresses used by the subnets for your load balancer. The possible values are ipv4 and dualstack. | `string` | `"ipv4"` | no |
-| <a name="input_lb_name"></a> [lb\_name](#input\_lb\_name) | The name of Load Balancer | `string` | `null` | no |
-| <a name="input_lb_tags"></a> [lb\_tags](#input\_lb\_tags) | A map of tags to add to load balancer | `map(string)` | `{}` | no |
 | <a name="input_listener_ssl_policy_default"></a> [listener\_ssl\_policy\_default](#input\_listener\_ssl\_policy\_default) | The security policy if using HTTPS externally on the load balancer. [See](https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/elb-security-policy-table.html). | `string` | `"ELBSecurityPolicy-2016-08"` | no |
 | <a name="input_load_balancer_create_timeout"></a> [load\_balancer\_create\_timeout](#input\_load\_balancer\_create\_timeout) | Timeout value when creating the ALB. | `string` | `"10m"` | no |
 | <a name="input_load_balancer_delete_timeout"></a> [load\_balancer\_delete\_timeout](#input\_load\_balancer\_delete\_timeout) | Timeout value when deleting the ALB. | `string` | `"10m"` | no |
 | <a name="input_load_balancer_type"></a> [load\_balancer\_type](#input\_load\_balancer\_type) | The type of load balancer to create. Possible values are `application` or `network`. | `string` | `"application"` | no |
 | <a name="input_load_balancer_update_timeout"></a> [load\_balancer\_update\_timeout](#input\_load\_balancer\_update\_timeout) | Timeout value when updating the ALB. | `string` | `"10m"` | no |
+| <a name="input_name"></a> [name](#input\_name) | The name of Load Balancer | `string` | `null` | no |
 | <a name="input_security_groups"></a> [security\_groups](#input\_security\_groups) | The security groups to attach to the load balancer. e.g. ["sg-edcd9784","sg-edcd9785"] | `list(string)` | `[]` | no |
 | <a name="input_subnet_mapping"></a> [subnet\_mapping](#input\_subnet\_mapping) | A list of subnet mapping blocks describing subnets to attach to network load balancer | `list(map(string))` | `[]` | no |
 | <a name="input_subnets"></a> [subnets](#input\_subnets) | A list of subnets to associate with the load balancer. e.g. ['subnet-1a2b3c4d','subnet-1a2b3c4e','subnet-1a2b3c4f'] | `list(string)` | `null` | no |
+| <a name="input_tags"></a> [tags](#input\_tags) | A map of tags to add to load balancer | `map(string)` | `{}` | no |
 | <a name="input_target_group_tags"></a> [target\_group\_tags](#input\_target\_group\_tags) | A map of tags to add to all target groups | `map(string)` | `{}` | no |
 | <a name="input_target_groups"></a> [target\_groups](#input\_target\_groups) | A list of maps containing key/value pairs that define the target groups to be created. Order of these maps is important and the index of these are to be referenced in listener definitions. Required key/values: name, backend\_protocol, backend\_port | `any` | `[]` | no |
 | <a name="input_vpc_id"></a> [vpc\_id](#input\_vpc\_id) | VPC id where the load balancer and other resources will be deployed. | `string` | `null` | no |
@@ -98,7 +99,7 @@ module "alb" {
   source = "git::https://code.bespinglobal.com/scm/op/tfmodule-aws-alb.git"
 
   context  = module.ctx.context
-  lb_name = "pub"
+  name    = "pub"
   load_balancer_type = "application"
 
   vpc_id          = module.vpc.vpc_id
@@ -137,13 +138,14 @@ module "ctx" {
 
 로드 밸런서와 타겟 그룹의 실제 이름은 context 기반으로 자동 계산 됩니다. `name` 속성을 직접 지정하지 않습니다.
 
-| 리소스 | 네이밍 규칙 | 예시 (name_prefix=demo-an2d, lb_name=pub) |
+| 리소스 | 네이밍 규칙 | 예시 (name_prefix=demo-an2d, name=pub) |
 | ---- | ---- | ---- |
-| Load Balancer | `{context.name_prefix}-{lb_name}-{alb\|nlb}` — `lb_name` 생략 시 `{context.name_prefix}-{alb\|nlb}` | `demo-an2d-pub-alb` |
+| Load Balancer | `{context.name_prefix}-{name}-{alb\|nlb}` — `name` 생략 시 `{context.name_prefix}-{alb\|nlb}` | `demo-an2d-pub-alb` |
 | Target Group | `{context.project}-{target_groups[].name}` | `demo-web-tg80` |
 
 접미사 `alb`/`nlb` 는 `load_balancer_type` 값(application/network)에 따라 자동 결정 됩니다.
-모든 리소스 태그는 `context.tags` 를 기본으로 리소스별 태그 변수(`lb_tags`, `target_group_tags`, `https_listeners_tags` 등)와 개별 `tags` 가 병합 됩니다.
+네이밍 규칙을 따르지 않는 기존 로드 밸런서를 import 하여 관리하는 경우에 한해 `fullname` 으로 전체 이름을 지정할 수 있으며, 이 값이 네이밍 규칙보다 우선 합니다.
+모든 리소스 태그는 `context.tags` 를 기본으로 리소스별 태그 변수(`tags`, `target_group_tags`, `https_listeners_tags` 등)와 개별 `tags` 가 병합 됩니다.
 
 ## ALB Sample
 ```
@@ -151,7 +153,7 @@ module "alb" {
   source = "git::https://code.bespinglobal.com/scm/op/tfmodule-aws-alb.git"
 
   context  = module.ctx.context
-  lb_name = "pub"
+  name    = "pub"
   load_balancer_type = "application"
 
   vpc_id          = "${vpc_id}"
@@ -181,7 +183,7 @@ module "nlb" {
   source = "git::https://code.bespinglobal.com/scm/op/tfmodule-aws-alb.git"
 
   context  = module.ctx.context
-  lb_name = "was"
+  name    = "was"
   load_balancer_type = "network"
 
   vpc_id          = "${vpc_id}"

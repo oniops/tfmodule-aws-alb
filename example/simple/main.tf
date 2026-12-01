@@ -7,7 +7,7 @@ module "alb" {
   source = "../../"
 
   context            = module.ctx.context
-  lb_name            = "pub"
+  name               = "pub"
   load_balancer_type = "application"
 
   vpc_id          = data.aws_vpc.this.id

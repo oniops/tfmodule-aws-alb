@@ -1,10 +1,10 @@
 locals {
   load_balancer_alias = var.load_balancer_type == "application" ? "alb" : "nlb"
-  name                = format("%s%s-%s", var.context.name_prefix, var.lb_name==null ? "" : "-${var.lb_name}", local.load_balancer_alias)
+  name                = var.fullname != null ? var.fullname : format("%s%s-%s", var.context.name_prefix, var.name==null ? "" : "-${var.name}", local.load_balancer_alias)
 }
 
 resource "aws_lb" "this" {
-  count = var.create_lb ? 1 : 0
+  count = var.create ? 1 : 0
   name  = local.name
 
   load_balancer_type = var.load_balancer_type
@@ -45,7 +45,7 @@ resource "aws_lb" "this" {
 
   tags = merge(
     var.context.tags,
-    var.lb_tags,
+    var.tags,
     {
       Name = local.name
     },
@@ -59,7 +59,7 @@ resource "aws_lb" "this" {
 }
 
 resource "aws_lb_listener_rule" "https_listener_rule" {
-  count = var.create_lb ? length(var.https_listener_rules) : 0
+  count = var.create ? length(var.https_listener_rules) : 0
 
   listener_arn = aws_lb_listener.frontend_https[lookup(var.https_listener_rules[count.index], "https_listener_index", count.index)].arn
   priority     = lookup(var.https_listener_rules[count.index], "priority", null)
@@ -306,7 +306,7 @@ resource "aws_lb_listener_rule" "https_listener_rule" {
 }
 
 resource "aws_lb_listener_rule" "http_tcp_listener_rule" {
-  count = var.create_lb ? length(var.http_tcp_listener_rules) : 0
+  count = var.create ? length(var.http_tcp_listener_rules) : 0
 
   listener_arn = aws_lb_listener.frontend_http_tcp[lookup(var.http_tcp_listener_rules[count.index], "http_tcp_listener_index", count.index)].arn
   priority     = lookup(var.http_tcp_listener_rules[count.index], "priority", null)
@@ -472,7 +472,7 @@ resource "aws_lb_listener_rule" "http_tcp_listener_rule" {
 }
 
 resource "aws_lb_listener" "frontend_http_tcp" {
-  count = var.create_lb ? length(var.http_tcp_listeners) : 0
+  count = var.create ? length(var.http_tcp_listeners) : 0
 
   load_balancer_arn = aws_lb.this[0].arn
 
@@ -526,7 +526,7 @@ resource "aws_lb_listener" "frontend_http_tcp" {
 }
 
 resource "aws_lb_listener" "frontend_https" {
-  count = var.create_lb ? length(var.https_listeners) : 0
+  count = var.create ? length(var.https_listeners) : 0
 
   load_balancer_arn = aws_lb.this[0].arn
 
@@ -633,7 +633,7 @@ resource "aws_lb_listener" "frontend_https" {
 }
 
 resource "aws_lb_listener_certificate" "https_listener" {
-  count = var.create_lb ? length(var.extra_ssl_certs) : 0
+  count = var.create ? length(var.extra_ssl_certs) : 0
 
   listener_arn    = aws_lb_listener.frontend_https[var.extra_ssl_certs[count.index]["https_listener_index"]].arn
   certificate_arn = var.extra_ssl_certs[count.index]["certificate_arn"]
