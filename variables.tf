@@ -1,11 +1,17 @@
-variable "create_lb" {
+variable "create" {
   description = "Controls if the Load Balancer should be created"
   type        = bool
   default     = true
 }
 
-variable "lb_name" {
+variable "name" {
   description = "The name of Load Balancer"
+  type        = string
+  default     = null
+}
+
+variable "fullname" {
+  description = "The full name of Load Balancer. If set, it overrides the naming rule ({name_prefix}-{name}-{alb|nlb}). Use it to manage an existing Load Balancer which does not follow the naming rule."
   type        = string
   default     = null
 }
@@ -144,7 +150,7 @@ variable "subnet_mapping" {
   default     = []
 }
 
-variable "lb_tags" {
+variable "tags" {
   description = "A map of tags to add to load balancer"
   type        = map(string)
   default     = {}

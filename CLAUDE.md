@@ -7,7 +7,7 @@
 - 프로젝트명: `tfmodule-aws-alb`
 - 기본 브랜치: `main`
 
-AWS Application/Network Load Balancer(ALB/NLB)를 생성하는 재사용 가능한 테라폼 모듈이다. `aws_lb`, 리스너(HTTP/TCP, HTTPS), 리스너 룰, 타겟 그룹, 타겟 그룹 attachment를 하나의 모듈로 제공하며, `tfmodule-context` 모듈의 `context` 객체를 입력받아 표준화된 네이밍(`{name_prefix}-{lb_name}-{alb|nlb}`)과 공통 태그를 적용한다. Bespin Global의 OpsNow 인프라용 사내 테라폼 모듈 계열(`tfmodule-*`) 중 하나로, 애플리케이션이 아닌 라이브러리 성격의 저장소다.
+AWS Application/Network Load Balancer(ALB/NLB)를 생성하는 재사용 가능한 테라폼 모듈이다. `aws_lb`, 리스너(HTTP/TCP, HTTPS), 리스너 룰, 타겟 그룹, 타겟 그룹 attachment를 하나의 모듈로 제공하며, `tfmodule-context` 모듈의 `context` 객체를 입력받아 표준화된 네이밍(`{name_prefix}-{name}-{alb|nlb}`)과 공통 태그를 적용한다. Bespin Global의 OpsNow 인프라용 사내 테라폼 모듈 계열(`tfmodule-*`) 중 하나로, 애플리케이션이 아닌 라이브러리 성격의 저장소다.
 
 ## 2. 기술 스택
 
@@ -45,10 +45,10 @@ AWS Application/Network Load Balancer(ALB/NLB)를 생성하는 재사용 가능�
 
 기존 코드 스타일을 우선 따르고 새로운 스타일을 도입하지 않는다. 언어·문서 공통 규칙은 6장을 따른다. 이 저장소에서 확인된 고유 컨벤션은 다음과 같다.
 
-- 리소스 이름은 자동 계산된다. LB는 `{context.name_prefix}-{lb_name}-{alb|nlb}`(`main.tf`의 `local.name`), 타겟 그룹은 `{context.project}-{name}` 형식이다. 이 네이밍 규칙을 변경하면 기존 사용처의 리소스가 재생성되므로 함부로 수정하지 않는다.
+- 리소스 이름은 자동 계산된다. LB는 `{context.name_prefix}-{name}-{alb|nlb}`(`main.tf`의 `local.name`), 타겟 그룹은 `{context.project}-{name}` 형식이다. 이 네이밍 규칙을 변경하면 기존 사용처의 리소스가 재생성되므로 함부로 수정하지 않는다.
 - 입력 변수는 유연성을 위해 `any`/`list(map(string))` 타입과 `lookup(map, key, default)` 패턴을 광범위하게 사용한다. 새 속성을 추가할 때는 필수 키가 아닌 한 `lookup(..., null)`로 기본값을 두어 하위 호환을 유지한다.
 - 선택적 블록(access_logs, health_check, stickiness, redirect 등)은 `dynamic` 블록 + `for_each = 조건 ? [] : [값]` 패턴으로 구현한다.
-- 리소스 생성 여부는 `count = var.create_lb ? ... : 0` 패턴으로 제어한다. 새 리소스도 동일하게 `create_lb`를 존중해야 한다.
+- 리소스 생성 여부는 `count = var.create ? ... : 0` 패턴으로 제어한다. 새 리소스도 동일하게 `create`를 존중해야 한다.
 - 태그는 `merge(var.context.tags, <리소스별 공통 태그 변수>, <개별 tags>)` 순서로 병합하고, Name 태그를 마지막에 덮어쓴다.
 - 변수 선언에는 `description`을 영문으로 반드시 작성한다. README의 Inputs/Outputs 표는 terraform-docs로 생성되므로 변수 추가·변경 시 README도 함께 갱신한다.
 - 이 모듈은 upstream인 terraform-aws-modules/terraform-aws-alb 구조를 따르므로, 새 기능을 추가할 때 upstream의 변수·리소스 명명을 우선 참고한다.
