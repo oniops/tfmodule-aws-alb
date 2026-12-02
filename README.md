@@ -1,6 +1,24 @@
 # tfmodule-aws-alb
 
-AWS (Application | Network) Load Balancer 를 생성 하는 테라폼 모듈 입니다.
+Terraform module that creates an AWS Application Load Balancer (ALB) or Network Load Balancer (NLB) with listeners, listener rules and target groups.
+
+[한국어 문서 (Korean)](README-kr.md)
+
+## Overview
+
+This module wraps `aws_lb` and its related resources into a single reusable module. It takes the `context` object from [tfmodule-context](https://github.com/oniops/tfmodule-context) and applies a standard naming rule and common tags to every resource.
+It is a library module: it is meant to be referenced from other Terraform projects through a git source, not applied on its own.
+
+## Features
+
+- Application (`application`) or Network (`network`) Load Balancer, selected by `load_balancer_type`
+- HTTP/TCP listeners and HTTPS listeners with `forward`, `redirect` and `fixed-response` default actions
+- Listener rules for HTTP and HTTPS listeners, including `weighted-forward` (weight-based traffic split across target groups)
+- `authenticate-cognito` and `authenticate-oidc` actions on HTTPS listeners and HTTPS listener rules
+- Extra SSL certificates (SNI) on HTTPS listeners
+- Target groups with optional health check, stickiness and target attachments
+- Access logs to S3, and NLB `subnet_mapping` (EIP or private IP per AZ)
+- `fullname` override to import and manage an existing Load Balancer that does not follow the naming rule
 
 ## Requirements
 
@@ -94,19 +112,27 @@ No modules.
 
 ## Usage
 
-```
-module "alb" {
-  source = "git::https://code.bespinglobal.com/scm/op/tfmodule-aws-alb.git"
+```hcl
+module "ctx" {
+  source  = "git::https://github.com/oniops/tfmodule-context.git?ref=v1.3.5"
+  context = {
+    # ... define context variables ...
+  }
+}
 
-  context  = module.ctx.context
-  name    = "pub"
+module "alb" {
+  source = "git::https://github.com/oniops/tfmodule-aws-alb.git?ref=v1.3.0"
+
+  context            = module.ctx.context
+  name               = "pub"
   load_balancer_type = "application"
 
-  vpc_id          = module.vpc.vpc_id
-  subnets         = toset(module.vpc.public_subnets)
-  security_groups = [ module.vpc.default_security_group_id ]
+  vpc_id          = "<vpc_id>"
+  subnets         = ["<subnet_id_a>", "<subnet_id_c>"]
+  security_groups = ["<security_group_id>"]
 
-  http_tcp_listeners = [ {
+  http_tcp_listeners = [
+    {
       port        = 80
       protocol    = "HTTP"
       action_type = "redirect"
@@ -115,118 +141,41 @@ module "alb" {
         protocol    = "HTTPS"
         status_code = "HTTP_301"
       }
-    },]
-  
-  depends_on = [module.vpc]
-}
-
-module "vpc" {
-  source = "git::https://code.bespinglobal.com/scm/op/tfmodule-aws-vpc.git"
-  context  = module.ctx.context
-  # ... You need to define resources for vpc ...
-}
-
-module "ctx" {
-  source = "git::https://code.bespinglobal.com/scm/op/tfmodule-context.git"
-  context = {  
-    # ... You need to define context variables ...
-  }
-}
-```
-
-## 리소스 네이밍
-
-로드 밸런서와 타겟 그룹의 실제 이름은 context 기반으로 자동 계산 됩니다. `name` 속성을 직접 지정하지 않습니다.
-
-| 리소스 | 네이밍 규칙 | 예시 (name_prefix=demo-an2d, name=pub) |
-| ---- | ---- | ---- |
-| Load Balancer | `{context.name_prefix}-{name}-{alb\|nlb}` — `name` 생략 시 `{context.name_prefix}-{alb\|nlb}` | `demo-an2d-pub-alb` |
-| Target Group | `{context.project}-{target_groups[].name}` | `demo-web-tg80` |
-
-접미사 `alb`/`nlb` 는 `load_balancer_type` 값(application/network)에 따라 자동 결정 됩니다.
-네이밍 규칙을 따르지 않는 기존 로드 밸런서를 import 하여 관리하는 경우에 한해 `fullname` 으로 전체 이름을 지정할 수 있으며, 이 값이 네이밍 규칙보다 우선 합니다.
-모든 리소스 태그는 `context.tags` 를 기본으로 리소스별 태그 변수(`tags`, `target_group_tags`, `https_listeners_tags` 등)와 개별 `tags` 가 병합 됩니다.
-
-## ALB Sample
-```
-module "alb" {
-  source = "git::https://code.bespinglobal.com/scm/op/tfmodule-aws-alb.git"
-
-  context  = module.ctx.context
-  name    = "pub"
-  load_balancer_type = "application"
-
-  vpc_id          = "${vpc_id}"
-  subnets         = [ "${subnet_id}" ]
-  security_groups = [ "${security_group_id}" ]
-  # ...
-}
-```
-
-
-## Access Logs Sample
-
-로드 밸런서 액세스 로그를 S3 버킷에 적재 합니다. `bucket` 값이 설정 되면 `enabled` 를 생략해도 활성화 됩니다.
-대상 S3 버킷에는 ELB 로그 전송을 허용하는 버킷 정책이 사전에 구성 되어 있어야 합니다.
-
-```
-  access_logs = {
-    enabled = true
-    bucket  = "<PREFIX>-alb-access-logs-s3"
-    prefix  = "AWSLogs/<ACCOUNT_ID>/elasticloadbalancing/<REGION>"
-  }
-```
-
-## NLB Sample
-```
-module "nlb" {
-  source = "git::https://code.bespinglobal.com/scm/op/tfmodule-aws-alb.git"
-
-  context  = module.ctx.context
-  name    = "was"
-  load_balancer_type = "network"
-
-  vpc_id          = "${vpc_id}"
-  subnets         = [ "${subnet_id}" ]
-  # ...
-}
-```
-
-## NLB Subnet Mapping Sample
-
-network 타입 로드 밸런서는 `subnets` 대신 `subnet_mapping` 으로 가용 영역별 고정 IP (EIP) 또는 사설 IP 를 지정 할 수 있습니다.
-지원 키: `subnet_id` (필수), `allocation_id`, `private_ipv4_address`, `ipv6_address`
-
-```
-  subnet_mapping = [
-    {
-      subnet_id     = "${public_subnet_id}"
-      allocation_id = "${eip_allocation_id}"
-    },
-    {
-      subnet_id            = "${private_subnet_id}"
-      private_ipv4_address = "10.0.1.15"
     },
   ]
+}
 ```
 
-NLB 관련 옵션:
+TODO(확인 필요): the `v1.3.0` tag exists only locally; origin has `v1.0.0` and `v1.0.1`. Push the tag or change the `ref` before publishing.
 
-- `enable_cross_zone_load_balancing` : 교차 영역 로드 밸런싱 활성화 (기본값 false)
-- `enforce_security_group_inbound_rules_on_private_link_traffic` : PrivateLink 트래픽에 대한 보안 그룹 인바운드 규칙 적용 여부 (`on` | `off`, 기본값 `on`, network 타입 전용)
+For a Network Load Balancer, set `load_balancer_type = "network"`. The name suffix becomes `nlb`.
 
-## Target Group Sample
+## Resource Naming
 
-target_groups 속성 값의 설정을 통해 하나 이상의 대상 그룹을 정의 할 수 있습니다.  
-target_group 의 하위 구성 요소로 health_check, targets 인스턴스를 선택적으로 구성 가능 합니다.
+Resource names are computed from `context`. Do not pass a resource name directly.
 
-```
+| Resource | Naming rule | Example (name_prefix=demo-an2d, project=demo, name=pub) |
+| ---- | ---- | ---- |
+| Load Balancer | `{context.name_prefix}-{name}-{alb\|nlb}`, or `{context.name_prefix}-{alb\|nlb}` when `name` is omitted | `demo-an2d-pub-alb` |
+| Target Group | `{context.project}-{target_groups[].name}` | `demo-web-tg80` |
+
+- The `alb`/`nlb` suffix follows `load_balancer_type`.
+- `fullname` overrides the Load Balancer naming rule. Use it only to import and manage an existing Load Balancer whose name does not follow the rule.
+- Tags are merged in this order: `context.tags`, the per-resource tag variable (`tags`, `target_group_tags`, `https_listeners_tags`, ...), the item's own `tags`. The `Name` tag is set last.
+
+## Configuration Samples
+
+### Target Groups
+
+`target_groups` is a list. Listeners and rules refer to a target group by its list index (`target_group_index`), so keep the order stable: reordering changes the link and may recreate resources.
+
+```hcl
   target_groups = [
     {
-      name                 = "web-tg80"
-      backend_protocol     = "HTTP"
-      backend_port         = 80
-      target_type          = "ip"
+      name             = "web-tg80"
+      backend_protocol = "HTTP"
+      backend_port     = 80
+      target_type      = "ip"
     },
     {
       name                 = "was-tg8080"
@@ -250,42 +199,20 @@ target_group 의 하위 구성 요소로 health_check, targets 인스턴스를 �
         order1_ec2 = {
           target_id = data.aws_instance.order1_ec2.id
           port      = 8080
-        },
-        order2_ec2 = {
-          target_id = data.aws_instance.order2_ec2.id
-          port      = 8080
         }
-      }            
-    },
-    {
-      name                 = "postgres-tg5432"
-      backend_protocol     = "TCP"
-      backend_port         = 5432
-      target_type          = "ip"
+      }
     },
   ]
 ```
 
-## HTTP Listener Sample
+### HTTP Listeners
 
-로드 밸런서에 서비스 포트를 생성 합니다. 서비스 포트에 알맞은 타겟 그룹으로 보내거나 적절한 Response 응답을 정의 할 수 있습니다.
-
-```
-  [
+```hcl
+  http_tcp_listeners = [
     {
       port               = 80
       protocol           = "HTTP"
       target_group_index = 0
-    },
-    {
-      port        = 81
-      protocol    = "HTTP"
-      action_type = "redirect"
-      redirect = {
-        port        = "443"
-        protocol    = "HTTPS"
-        status_code = "HTTP_301"
-      }
     },
     {
       port        = 82
@@ -300,142 +227,54 @@ target_group 의 하위 구성 요소로 health_check, targets 인스턴스를 �
   ]
 ```
 
-## HTTP Listener Rules Sample
+### HTTPS Listeners
 
-http_tcp_listener 리스너에 대한 라우팅 룰을 설정 합니다.
+If `ssl_policy` is omitted, `listener_ssl_policy_default` (`ELBSecurityPolicy-2016-08`) is used for backward compatibility. Set a TLS 1.2+ policy explicitly for new listeners.
 
-```
-  [
-    {
-      http_tcp_listener_index = 0
-      priority                = 3
-      actions = [{
-        type         = "fixed-response"
-        content_type = "text/plain"
-        status_code  = 200
-        message_body = "This is a fixed response"
-      }]
-  
-      conditions = [{
-        http_headers = [{
-          http_header_name = "x-Gimme-Fixed-Response"
-          values           = ["yes", "please", "right now"]
-        }]
-      }]
-    },
-    {
-      http_tcp_listener_index = 0
-      priority                = 5000
-      actions = [{
-        type        = "redirect"
-        status_code = "HTTP_302"
-        host        = "www.youtube.com"
-        path        = "/watch"
-        query       = "v=dQw4w9WgXcQ"
-        protocol    = "HTTPS"
-      }]
-  
-      conditions = [{
-        query_strings = [{
-          key   = "video"
-          value = "random"
-        }]
-      }]
-    },
-  ]
-```
-
-## HTTPS Listener Sample
-
-로드 밸런서에 HTTPS 프로토콜 전용 서비스 포트를 생성 합니다. 서비스 포트에 알맞은 타겟 그룹으로 보내거나 적절한 Response 응답을 정의 할 수 있습니다.
-
-```
-  [
+```hcl
+  https_listeners = [
     {
       port               = 443
       protocol           = "HTTPS"
-      certificate_arn    = "acm_certificate_arn"
+      certificate_arn    = "<acm_certificate_arn>"
+      ssl_policy         = "ELBSecurityPolicy-TLS-1-2-Ext-2018-06"
       target_group_index = 0
+    },
+  ]
+
+  extra_ssl_certs = [
+    {
+      https_listener_index = 0
+      certificate_arn      = "<acm_extra_certificate_arn>"
     },
   ]
 ```
 
+### Listener Rules
 
-## HTTPS Listener Rules Sample
+`http_tcp_listener_rules` and `https_listener_rules` attach rules to a listener by `http_tcp_listener_index` / `https_listener_index`.
 
-로드 밸런서에 HTTPS 리스너를 위한 라우팅 룰을 정의 합니다.
-
-```
-  [
-    {
-      https_listener_index = 0
-      priority             = 1
-      actions = [{
-        type         = "fixed-response"
-        content_type = "text/plain"
-        status_code  = 200
-        message_body = "This is a fixed response"
-      }]
-    },
+```hcl
+  https_listener_rules = [
     {
       https_listener_index = 0
       priority             = 2
       actions = [{
-          type               = "forward"
-          target_group_index = 0
-        }]
+        type               = "forward"
+        target_group_index = 0
+      }]
       conditions = [{
-        path_patterns = ["/*"]
+        host_headers = ["www.example.com", "api.example.com"]
       }]
     },
-    {
-      https_listener_index = 0
-      priority             = 3
-      actions = [{
-          type = "forward",
-          target_group_index = 0
-        }]
-      conditions = [{
-        host_headers = [ "www.your-public-domain", "api.your-public-domain"  ]
-      }]
-    },
-  ]
-```
-
-## Extra SSL Certificates Sample
-
-하나의 HTTPS 리스너에 SNI 용 추가 인증서를 연결 합니다. `https_listener_index` 는 https_listeners 목록에서 인증서를 적용 할 리스너의 인덱스 입니다.
-
-```
-  extra_ssl_certs = [
-    {
-      https_listener_index = 0
-      certificate_arn      = "acm_extra_certificate_arn"
-    },
-  ]
-```
-
-## Weighted Forward Sample
-
-https_listener_rules 의 `weighted-forward` 액션 타입으로 두 개 이상의 타겟 그룹에 가중치 기반 트래픽 분배 (블루/그린, 카나리 배포) 를 구성 합니다.
-`stickiness` 는 선택 항목이며 지정된 시간 (초) 동안 동일 타겟 그룹으로 요청을 고정 합니다.
-
-```
-  https_listener_rules = [
     {
       https_listener_index = 0
       priority             = 10
       actions = [{
         type = "weighted-forward"
         target_groups = [
-          {
-            target_group_index = 0
-            weight             = 90
-          },
-          {
-            target_group_index = 1
-            weight             = 10
-          },
+          { target_group_index = 0, weight = 90 },
+          { target_group_index = 1, weight = 10 },
         ]
         stickiness = {
           enabled  = true
@@ -449,44 +288,105 @@ https_listener_rules 의 `weighted-forward` 액션 타입으로 두 개 이상�
   ]
 ```
 
-## HTTPS Listener Authentication Sample
+### Authentication (Cognito / OIDC)
 
-HTTPS 리스너와 https_listener_rules 에서 `authenticate-cognito`, `authenticate-oidc` 인증 액션을 지원 합니다.
-리스너 기본 액션에 인증을 구성 하면 인증 통과 후 `target_group_index` 의 타겟 그룹으로 forward 됩니다.
+When an HTTPS listener's default action is an authentication action, authenticated requests are forwarded to the target group at `target_group_index`.
 
-```
+```hcl
   https_listeners = [
     {
       port               = 443
-      certificate_arn    = "acm_certificate_arn"
+      certificate_arn    = "<acm_certificate_arn>"
       action_type        = "authenticate-cognito"
       target_group_index = 0
       authenticate_cognito = {
-        user_pool_arn       = "cognito_user_pool_arn"
-        user_pool_client_id = "cognito_user_pool_client_id"
-        user_pool_domain    = "cognito_user_pool_domain"
+        user_pool_arn       = "<cognito_user_pool_arn>"
+        user_pool_client_id = "<cognito_user_pool_client_id>"
+        user_pool_domain    = "<cognito_user_pool_domain>"
       }
     },
   ]
 ```
 
-authenticate-oidc 는 `issuer`, `authorization_endpoint`, `token_endpoint`, `user_info_endpoint`, `client_id`, `client_secret` 키를 필수로 사용 합니다.
+`authenticate-oidc` requires the keys `issuer`, `authorization_endpoint`, `token_endpoint`, `user_info_endpoint`, `client_id` and `client_secret`.
+
+### Access Logs
+
+The target S3 bucket must already have a bucket policy that allows ELB log delivery. When `bucket` is set, logging is enabled even if `enabled` is omitted.
+
+```hcl
+  access_logs = {
+    enabled = true
+    bucket  = "<PREFIX>-alb-access-logs-s3"
+    prefix  = "AWSLogs/<ACCOUNT_ID>/elasticloadbalancing/<REGION>"
+  }
+```
+
+### NLB Subnet Mapping
+
+A network Load Balancer can use `subnet_mapping` instead of `subnets` to pin an EIP or a private IP per AZ. Supported keys: `subnet_id` (required), `allocation_id`, `private_ipv4_address`, `ipv6_address`.
+
+```hcl
+  subnet_mapping = [
+    {
+      subnet_id     = "<public_subnet_id>"
+      allocation_id = "<eip_allocation_id>"
+    },
+    {
+      subnet_id            = "<private_subnet_id>"
+      private_ipv4_address = "10.0.1.15"
+    },
+  ]
+```
+
+## Project Structure
+
+| Path | Description |
+| ---- | ---- |
+| `main.tf` | Load Balancer, listeners, listener rules, extra SSL certificates |
+| `target-group.tf` | Target groups and target group attachments |
+| `variables.tf`, `variables-context.tf` | Input variables, `context` input |
+| `output.tf` | Outputs |
+| `tests/` | Mock tests for the root module |
+| `example/` | Runnable examples (`simple`, `alb-http`, `alb-https`), each with its own mock test |
+| `modules/target-group/` | Standalone target group submodule for ASG integration. Not called by the root module. See `modules/target-group/HELP.md` |
 
 ## Examples
 
-`example` 디렉터리에서 실행 가능한 예제를 제공 합니다.
-
-| 경로 | 설명 |
+| Path | Description |
 | ---- | ---- |
-| `example/simple` | ALB + 보안 그룹 기본 구성 (리스너 없음) |
-| `example/alb-http` | HTTP 80 → HTTPS 301 리다이렉트, 8080 fixed-response 리스너 구성 |
-| `example/alb-https` | HTTP 80 리다이렉트 + HTTPS 443 리스너 (ACM 인증서, fixed-response) 구성 |
+| `example/simple` | ALB and security group, no listener |
+| `example/alb-http` | HTTP 80 redirect to HTTPS (301), HTTP 8080 fixed-response |
+| `example/alb-https` | HTTP 80 redirect, HTTPS 443 listener (ACM certificate, fixed-response) |
 
-```
+The examples look up the VPC, subnets and ACM certificate with data sources, so `terraform plan` needs the AWS CLI profile set in `terraform.tfvars` (`context.aws_profile`) and an account that has those resources.
+
+```bash
 cd example/simple
 terraform init
 terraform plan
 ```
 
-예제 실행에는 AWS CLI 프로파일 (`terraform.tfvars` 의 `context.aws_profile`) 과 대상 계정의 VPC, 서브넷, ACM 인증서 등 data source 조회 환경이 필요 합니다.
- 
+The examples reference the local module (`source = "../../"`). Replace it with `git::https://github.com/oniops/tfmodule-aws-alb.git?ref=<tag>` when you copy an example into another project.
+
+## Testing
+
+Tests use Terraform native tests (`*.tftest.hcl`) with `mock_provider "aws"` and `command = plan`. They need no AWS credentials and create no resources. Terraform 1.7 or later is required to run them.
+
+```bash
+# root module
+terraform init -backend=false
+terraform validate
+terraform test
+
+# an example
+cd example/alb-https
+terraform init -backend=false
+terraform test
+```
+
+`terraform init` downloads `tfmodule-context` from GitHub, so only the init step needs network access.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

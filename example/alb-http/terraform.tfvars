@@ -1,11 +1,13 @@
 context = {
-  aws_profile = "active-stack"
+  aws_profile = "dev-sts"
   region      = "ap-northeast-2"
   project     = "ngrinder"
   environment = "Testbed"
-  owner       = "owner@academyiac.ml"
+  department  = "DevOps"
+  owner       = "master.ops@example.com"
+  customer    = "flytotheskey"
   team        = "DevOps"
   cost_center = "20211129"
-  domain      = "ngrinder.ml"
-  pri_domain  = "ngrinder.local"
+  domain      = "example.com"
+  pri_domain  = "exam.internal"
 }

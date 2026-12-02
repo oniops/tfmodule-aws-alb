@@ -7,7 +7,8 @@
 - 프로젝트명: `tfmodule-aws-alb`
 - 기본 브랜치: `main`
 
-AWS Application/Network Load Balancer(ALB/NLB)를 생성하는 재사용 가능한 테라폼 모듈이다. `aws_lb`, 리스너(HTTP/TCP, HTTPS), 리스너 룰, 타겟 그룹, 타겟 그룹 attachment를 하나의 모듈로 제공하며, `tfmodule-context` 모듈의 `context` 객체를 입력받아 표준화된 네이밍(`{name_prefix}-{name}-{alb|nlb}`)과 공통 태그를 적용한다. Bespin Global의 OpsNow 인프라용 사내 테라폼 모듈 계열(`tfmodule-*`) 중 하나로, 애플리케이션이 아닌 라이브러리 성격의 저장소다.
+AWS Application/Network Load Balancer(ALB/NLB)를 생성하는 재사용 가능한 테라폼 모듈이다. `aws_lb`, 리스너(HTTP/TCP, HTTPS), 리스너 룰, 타겟 그룹, 타겟 그룹 attachment를 하나의 모듈로 제공하며, `tfmodule-context` 모듈의 `context` 객체를 입력받아 표준화된 네이밍(`{name_prefix}-{name}-{alb|nlb}`)과 공통 태그를 적용한다.
+테라폼 모듈 계열(`tfmodule-*`) 중 하나로, 애플리케이션이 아닌 라이브러리 성격의 저장소다.
 
 ## 2. 기술 스택
 
@@ -20,13 +21,15 @@ AWS Application/Network Load Balancer(ALB/NLB)를 생성하는 재사용 가능�
 
 | 경로 | 파일 수 | 역할 |
 | --- | --- | --- |
-| `example` | 21 | 실행 가능한 사용 예제. `simple`(HTTP), `alb-http`, `alb-https` 세 구성이 있으며 각각 `main.tf`, `data.tf`, `sg.tf`, `providers.tf`, `terraform.tfvars`로 구성된다 |
+| `example` | 24 | 실행 가능한 사용 예제. `simple`(HTTP), `alb-http`, `alb-https` 세 구성이 있으며 각각 `main.tf`, `data.tf`, `sg.tf`, `providers.tf`, `terraform.tfvars`와 mock 테스트(`tests/<이름>.tftest.hcl`)로 구성된다. alb 모듈 source는 로컬 모듈(`../../`)을 참조한다 |
 | `(root)` | 9 | 모듈 본체. `main.tf`(LB·리스너·리스너 룰), `target-group.tf`(타겟 그룹·attachment), `variables.tf`, `variables-context.tf`(context 입력), `output.tf`, `versions.tf` |
+| `tests` | 1 | 루트 모듈의 mock 테스트. `fullname.tftest.hcl`(LB 네이밍 규칙·fullname override 검증) |
 | `modules` | 3 | `modules/target-group`: ASG 연동용 독립 타겟 그룹 서브모듈. 루트 모듈과 별개로 단독 사용되는 레거시 성격의 모듈이며 루트 모듈이 호출하지 않는다 |
 
 작업 전에 참고할 기존 문서는 다음과 같다.
 
-- `README.md`
+- `README.md`: 영문 사용 가이드(기본 판본). 상단에 한글 판본 링크가 있다
+- `README-kr.md`: 한글 사용 가이드. `README.md`와 같은 내용을 한글로 유지한다
 
 ## 4. 빌드 · 실행 · 테스트 명령
 
@@ -35,11 +38,13 @@ AWS Application/Network Load Balancer(ALB/NLB)를 생성하는 재사용 가능�
 | 구분 | 명령 | 비고 |
 | --- | --- | --- |
 | 문법 검증 | `terraform init -backend=false && terraform validate` | 모듈 저장소이므로 plan 대신 validate로 검증한다. AWS 자격증명 불필요 |
+| 모듈 mock 테스트 | `terraform init -backend=false && terraform test` | 루트의 `tests/*.tftest.hcl` 실행. `mock_provider "aws"` + `command = plan` 기반이므로 AWS 자격증명 불필요. Terraform >= 1.7 필요 |
+| 예제 mock 테스트 | `cd example/<이름> && terraform init -backend=false && terraform test` | 예제의 `tests/*.tftest.hcl` 실행. data source(VPC, 서브넷, ACM 인증서 등)를 `mock_data`로 대체한다. `init` 시 `tfmodule-context` 모듈을 GitHub에서 내려받으므로 init 단계에만 네트워크가 필요하다 |
 | 예제 plan | `cd example/<이름> && terraform init && terraform plan` | AWS 프로파일과 실제 VPC 등 데이터 소스가 필요하므로 로컬 환경에서만 가능 |
 | 정적 분석 | `terraform fmt -check -recursive` | 동작 확인됨(Terraform v1.5.7). 단, 기존 파일 다수가 fmt 미준수 상태이므로 전체 일괄 포맷을 실행하지 않는다. 수정한 파일에만 `terraform fmt <파일>`을 적용한다 |
-| 문서 생성 | `terraform-docs markdown .` | README/HELP.md의 Inputs·Outputs 표가 terraform-docs 형식이다. TODO(확인 필요): terraform-docs 실행 옵션과 README 반영 절차 |
+| 문서 생성 | `terraform-docs markdown .` | `README.md`, `README-kr.md`, `modules/target-group/HELP.md`의 Requirements·Inputs·Outputs 등 표가 terraform-docs 형식이다. 생성 결과를 두 README에 동일하게 반영한다(표 내용은 영문 그대로). TODO(확인 필요): terraform-docs 실행 옵션과 README 반영 절차 |
 
-`terraform test`용 테스트 파일(`*.tftest.hcl`)은 존재하지 않는다.
+테스트 파일은 루트 `tests/`(모듈 단위)와 `example/<이름>/tests/`(예제 단위) 두 곳에 있다. CI는 없으므로 로컬에서 실행한다.
 
 ## 5. 코드 컨벤션
 
@@ -50,7 +55,7 @@ AWS Application/Network Load Balancer(ALB/NLB)를 생성하는 재사용 가능�
 - 선택적 블록(access_logs, health_check, stickiness, redirect 등)은 `dynamic` 블록 + `for_each = 조건 ? [] : [값]` 패턴으로 구현한다.
 - 리소스 생성 여부는 `count = var.create ? ... : 0` 패턴으로 제어한다. 새 리소스도 동일하게 `create`를 존중해야 한다.
 - 태그는 `merge(var.context.tags, <리소스별 공통 태그 변수>, <개별 tags>)` 순서로 병합하고, Name 태그를 마지막에 덮어쓴다.
-- 변수 선언에는 `description`을 영문으로 반드시 작성한다. README의 Inputs/Outputs 표는 terraform-docs로 생성되므로 변수 추가·변경 시 README도 함께 갱신한다.
+- 변수 선언에는 `description`을 영문으로 반드시 작성한다. README의 Inputs/Outputs 표는 terraform-docs로 생성되므로 변수 추가·변경 시 `README.md`(영문)와 `README-kr.md`(한글)를 함께 갱신한다. 사용 예시나 설명을 바꿀 때도 두 판본의 내용을 맞춘다.
 - 이 모듈은 upstream인 terraform-aws-modules/terraform-aws-alb 구조를 따르므로, 새 기능을 추가할 때 upstream의 변수·리소스 명명을 우선 참고한다.
 - 이 저장소는 여러 프로젝트가 git source로 참조하는 공유 모듈이다. 기존 변수의 이름·타입·기본값 변경과 리소스 주소 변경(`count` → `for_each` 전환 포함)은 모든 사용처에 파급되는 파괴적 변경이므로, 기능 확장은 추가(additive) 방식으로만 하고 불가피한 경우 영향 범위를 먼저 보고한다.
 - 타겟 그룹과 리스너는 리스트 인덱스(`target_group_index`, `https_listener_index`, `http_tcp_listener_index`)로 서로 연결된다. 예제나 문서를 수정할 때 리스트 순서를 바꾸면 연결 대상이 달라지고 리소스가 재생성될 수 있으므로 순서를 유지한다.
@@ -89,12 +94,16 @@ AWS Application/Network Load Balancer(ALB/NLB)를 생성하는 재사용 가능�
 
 ## 7. 테스트 정책
 
-현재 자동화된 테스트(`*.tftest.hcl`)와 CI가 없다. 변경 검증은 다음 절차를 따른다.
+테스트는 Terraform 네이티브 테스트(`*.tftest.hcl`, Terraform >= 1.7)로 작성하며 CI는 없다. 변경 검증은 다음 절차를 따른다.
 
 - 모든 변경 후 `terraform init -backend=false && terraform validate`를 통과시킨다.
-- 리스너, 타겟 그룹 등 동작에 영향을 주는 기능을 추가하면 `example/` 하위의 관련 예제를 함께 갱신하거나 새 예제를 추가한다. 예제가 곧 이 모듈의 회귀 테스트 역할을 한다.
-- 예제의 `terraform plan`은 실제 AWS 계정의 data source 조회가 필요하므로 로컬에서만 수행하고, 실행 산출물(`.terraform/`, plan 파일, 로그)을 커밋하지 않는다.
-- 테스트를 새로 도입하는 경우 Terraform 네이티브 테스트(`*.tftest.hcl`)를 사용하고, 실제 AWS 리소스를 생성하지 않도록 `command = plan` 기반으로 작성한다.
+- 루트의 `terraform test`와 변경과 관련된 예제의 `terraform test`를 통과시킨다.
+- 모듈 단위 기능(변수, 네이밍, 리소스 생성 조건 등)을 추가·수정하면 루트 `tests/`에 mock 테스트를 추가한다.
+- 리스너, 타겟 그룹 등 동작에 영향을 주는 기능을 추가하면 `example/` 하위의 관련 예제와 그 예제의 `tests/*.tftest.hcl`을 함께 갱신하거나, 새 예제를 테스트와 함께 추가한다. 예제가 곧 이 모듈의 회귀 테스트 역할을 한다.
+- 모든 테스트는 `mock_provider "aws"`와 `command = plan`으로 작성하여 실제 AWS 리소스 생성, 자격증명, 외부 API 호출 없이 실행되게 한다. data source 반환값은 `mock_data`/`override_data`의 자리표시자로 지정하고, 계정 ID는 `000000000000`처럼 실계정이 아닌 값만 사용한다.
+- 예제 테스트의 assert는 루트 모듈 범위만 참조할 수 있으므로 `module.alb.<output>`과 예제의 output으로 검증한다. 출력값으로 확인할 수 없는 리스너 세부 설정(redirect, fixed-response 등)은 루트 `tests/`에서 리소스 속성으로 검증한다.
+- 예제의 alb 모듈 source는 로컬 모듈(`../../`)을 유지한다. git ref로 바꾸면 테스트가 작업 중인 코드가 아닌 배포된 버전을 검증하게 된다.
+- 예제의 실제 `terraform plan`은 AWS 계정의 data source 조회가 필요하므로 로컬에서만 수행하고, 실행 산출물(`.terraform/`, plan 파일, 로그)을 커밋하지 않는다.
 
 ## 8. 보안 정책
 

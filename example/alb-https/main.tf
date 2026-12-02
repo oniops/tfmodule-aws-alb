@@ -1,5 +1,5 @@
 module "ctx" {
-  source  = "git::https://code.bespinglobal.com/scm/op/tfmodule-context.git"
+  source  = "git::https://github.com/oniops/tfmodule-context.git?ref=v1.3.5"
   context = var.context
 }
 
@@ -19,7 +19,7 @@ module "alb" {
       port        = 80
       protocol    = "HTTP"
       action_type = "redirect"
-      redirect    = {
+      redirect = {
         port        = "443"
         protocol    = "HTTPS"
         status_code = "HTTP_301"
