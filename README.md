@@ -112,6 +112,8 @@ No modules.
 
 ## Usage
 
+For complete, runnable samples, see [tfmodule-examples/tfmodule-aws-alb](https://github.com/oniops/tfmodule-examples/tree/main/tfmodule-aws-alb).
+
 ```hcl
 module "ctx" {
   source  = "git::https://github.com/oniops/tfmodule-context.git?ref=v1.3.5"
@@ -348,44 +350,29 @@ A network Load Balancer can use `subnet_mapping` instead of `subnets` to pin an 
 | `variables.tf`, `variables-context.tf` | Input variables, `context` input |
 | `output.tf` | Outputs |
 | `tests/` | Mock tests for the root module |
-| `example/` | Runnable examples (`simple`, `alb-http`, `alb-https`), each with its own mock test |
 | `modules/target-group/` | Standalone target group submodule for ASG integration. Not called by the root module. See `modules/target-group/HELP.md` |
 
 ## Examples
 
-| Path | Description |
+Runnable examples are maintained in the [tfmodule-aws-alb](https://github.com/oniops/tfmodule-examples/tree/main/tfmodule-aws-alb) directory of the [oniops/tfmodule-examples](https://github.com/oniops/tfmodule-examples) repository. Start from these examples when you use this module. They reference this module by git tag (`?ref=v1.3.0`).
+
+| Example | Description |
 | ---- | ---- |
-| `example/simple` | ALB and security group, no listener |
-| `example/alb-http` | HTTP 80 redirect to HTTPS (301), HTTP 8080 fixed-response |
-| `example/alb-https` | HTTP 80 redirect, HTTPS 443 listener (ACM certificate, fixed-response) |
+| [simple](https://github.com/oniops/tfmodule-examples/tree/main/tfmodule-aws-alb/simple) | ALB and security group, no listener |
+| [alb-http](https://github.com/oniops/tfmodule-examples/tree/main/tfmodule-aws-alb/alb-http) | HTTP 80 redirect to HTTPS (301), HTTP 8080 fixed-response |
+| [alb-https](https://github.com/oniops/tfmodule-examples/tree/main/tfmodule-aws-alb/alb-https) | HTTP 80 redirect, HTTPS 443 listener (ACM certificate, fixed-response) |
 
-The examples look up the VPC, subnets and ACM certificate with data sources, so `terraform plan` needs the AWS CLI profile set in `terraform.tfvars` (`context.aws_profile`) and an account that has those resources.
-
-```bash
-cd example/simple
-terraform init
-terraform plan
-```
-
-The examples reference the local module (`source = "../../"`). Replace it with `git::https://github.com/oniops/tfmodule-aws-alb.git?ref=<tag>` when you copy an example into another project.
+Each example also contains a mock test (`tests/*.tftest.hcl`).
 
 ## Testing
 
 Tests use Terraform native tests (`*.tftest.hcl`) with `mock_provider "aws"` and `command = plan`. They need no AWS credentials and create no resources. Terraform 1.7 or later is required to run them.
 
 ```bash
-# root module
 terraform init -backend=false
 terraform validate
 terraform test
-
-# an example
-cd example/alb-https
-terraform init -backend=false
-terraform test
 ```
-
-`terraform init` downloads `tfmodule-context` from GitHub, so only the init step needs network access.
 
 ## License
 

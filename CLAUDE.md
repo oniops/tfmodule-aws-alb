@@ -21,7 +21,6 @@ AWS Application/Network Load Balancer(ALB/NLB)를 생성하는 재사용 가능�
 
 | 경로 | 파일 수 | 역할 |
 | --- | --- | --- |
-| `example` | 24 | 실행 가능한 사용 예제. `simple`(HTTP), `alb-http`, `alb-https` 세 구성이 있으며 각각 `main.tf`, `data.tf`, `sg.tf`, `providers.tf`, `terraform.tfvars`와 mock 테스트(`tests/<이름>.tftest.hcl`)로 구성된다. alb 모듈 source는 로컬 모듈(`../../`)을 참조한다 |
 | `(root)` | 9 | 모듈 본체. `main.tf`(LB·리스너·리스너 룰), `target-group.tf`(타겟 그룹·attachment), `variables.tf`, `variables-context.tf`(context 입력), `output.tf`, `versions.tf` |
 | `tests` | 1 | 루트 모듈의 mock 테스트. `fullname.tftest.hcl`(LB 네이밍 규칙·fullname override 검증) |
 | `modules` | 3 | `modules/target-group`: ASG 연동용 독립 타겟 그룹 서브모듈. 루트 모듈과 별개로 단독 사용되는 레거시 성격의 모듈이며 루트 모듈이 호출하지 않는다 |
@@ -39,12 +38,12 @@ AWS Application/Network Load Balancer(ALB/NLB)를 생성하는 재사용 가능�
 | --- | --- | --- |
 | 문법 검증 | `terraform init -backend=false && terraform validate` | 모듈 저장소이므로 plan 대신 validate로 검증한다. AWS 자격증명 불필요 |
 | 모듈 mock 테스트 | `terraform init -backend=false && terraform test` | 루트의 `tests/*.tftest.hcl` 실행. `mock_provider "aws"` + `command = plan` 기반이므로 AWS 자격증명 불필요. Terraform >= 1.7 필요 |
-| 예제 mock 테스트 | `cd example/<이름> && terraform init -backend=false && terraform test` | 예제의 `tests/*.tftest.hcl` 실행. data source(VPC, 서브넷, ACM 인증서 등)를 `mock_data`로 대체한다. `init` 시 `tfmodule-context` 모듈을 GitHub에서 내려받으므로 init 단계에만 네트워크가 필요하다 |
-| 예제 plan | `cd example/<이름> && terraform init && terraform plan` | AWS 프로파일과 실제 VPC 등 데이터 소스가 필요하므로 로컬 환경에서만 가능 |
 | 정적 분석 | `terraform fmt -check -recursive` | 동작 확인됨(Terraform v1.5.7). 단, 기존 파일 다수가 fmt 미준수 상태이므로 전체 일괄 포맷을 실행하지 않는다. 수정한 파일에만 `terraform fmt <파일>`을 적용한다 |
 | 문서 생성 | `terraform-docs markdown .` | `README.md`, `README-kr.md`, `modules/target-group/HELP.md`의 Requirements·Inputs·Outputs 등 표가 terraform-docs 형식이다. 생성 결과를 두 README에 동일하게 반영한다(표 내용은 영문 그대로). TODO(확인 필요): terraform-docs 실행 옵션과 README 반영 절차 |
 
-테스트 파일은 루트 `tests/`(모듈 단위)와 `example/<이름>/tests/`(예제 단위) 두 곳에 있다. CI는 없으므로 로컬에서 실행한다.
+테스트 파일은 루트 `tests/`에 있다. CI는 없으므로 로컬에서 실행한다.
+
+사용 예제(`simple`, `alb-http`, `alb-https`)는 별도 저장소 `oniops/tfmodule-examples`의 `tfmodule-aws-alb/` 하위에서 관리한다. 예제는 이 모듈을 git 태그(`?ref=<태그>`)로 참조하므로 이 저장소의 작업 중인 코드를 검증하지 않는다.
 
 ## 5. 코드 컨벤션
 
@@ -97,13 +96,11 @@ AWS Application/Network Load Balancer(ALB/NLB)를 생성하는 재사용 가능�
 테스트는 Terraform 네이티브 테스트(`*.tftest.hcl`, Terraform >= 1.7)로 작성하며 CI는 없다. 변경 검증은 다음 절차를 따른다.
 
 - 모든 변경 후 `terraform init -backend=false && terraform validate`를 통과시킨다.
-- 루트의 `terraform test`와 변경과 관련된 예제의 `terraform test`를 통과시킨다.
-- 모듈 단위 기능(변수, 네이밍, 리소스 생성 조건 등)을 추가·수정하면 루트 `tests/`에 mock 테스트를 추가한다.
-- 리스너, 타겟 그룹 등 동작에 영향을 주는 기능을 추가하면 `example/` 하위의 관련 예제와 그 예제의 `tests/*.tftest.hcl`을 함께 갱신하거나, 새 예제를 테스트와 함께 추가한다. 예제가 곧 이 모듈의 회귀 테스트 역할을 한다.
+- 루트의 `terraform test`를 통과시킨다.
+- 변수, 네이밍, 리소스 생성 조건, 리스너, 타겟 그룹 등 모듈 기능을 추가·수정하면 루트 `tests/`에 mock 테스트를 추가한다. 이 저장소의 회귀 테스트는 루트 `tests/`가 담당한다.
+- 사용법이 바뀌는 기능은 새 태그를 만든 뒤 `oniops/tfmodule-examples`의 `tfmodule-aws-alb/` 예제를 함께 갱신한다.
 - 모든 테스트는 `mock_provider "aws"`와 `command = plan`으로 작성하여 실제 AWS 리소스 생성, 자격증명, 외부 API 호출 없이 실행되게 한다. data source 반환값은 `mock_data`/`override_data`의 자리표시자로 지정하고, 계정 ID는 `000000000000`처럼 실계정이 아닌 값만 사용한다.
-- 예제 테스트의 assert는 루트 모듈 범위만 참조할 수 있으므로 `module.alb.<output>`과 예제의 output으로 검증한다. 출력값으로 확인할 수 없는 리스너 세부 설정(redirect, fixed-response 등)은 루트 `tests/`에서 리소스 속성으로 검증한다.
-- 예제의 alb 모듈 source는 로컬 모듈(`../../`)을 유지한다. git ref로 바꾸면 테스트가 작업 중인 코드가 아닌 배포된 버전을 검증하게 된다.
-- 예제의 실제 `terraform plan`은 AWS 계정의 data source 조회가 필요하므로 로컬에서만 수행하고, 실행 산출물(`.terraform/`, plan 파일, 로그)을 커밋하지 않는다.
+- 실행 산출물(`.terraform/`, plan 파일, 로그)을 커밋하지 않는다.
 
 ## 8. 보안 정책
 
@@ -113,7 +110,7 @@ AWS Application/Network Load Balancer(ALB/NLB)를 생성하는 재사용 가능�
 이 저장소의 시크릿 관련 규칙은 다음과 같다.
 
 - AWS 자격증명은 커밋하지 않는다. 예제는 `terraform.tfvars`의 `context.aws_profile`(named profile)로 로컬 AWS CLI 프로파일을 참조하는 방식만 사용한다.
-- `example/*/terraform.tfvars`에는 프로파일명·리전·프로젝트명 등 비밀이 아닌 값만 허용한다. 액세스 키, 인증서 개인키, ARN에 포함된 실계정 ID를 새로 추가하지 않는다.
+- 예제(`oniops/tfmodule-examples`)의 `terraform.tfvars`에는 프로파일명·리전·프로젝트명 등 비밀이 아닌 값만 허용한다. 액세스 키, 인증서 개인키, ARN에 포함된 실계정 ID를 새로 추가하지 않는다.
 - terraform state 파일(`*.tfstate`)과 `.terraform/` 디렉터리는 커밋하지 않는다.
 - HTTPS 리스너 예시 작성 시 `certificate_arn`은 data source 참조 또는 자리표시자만 사용한다.
 - 기본 SSL 정책(`listener_ssl_policy_default = "ELBSecurityPolicy-2016-08"`)은 하위 호환을 위해 유지하되, 새로 작성하는 예제와 문서에는 TLS 1.2 이상 정책(예: `ELBSecurityPolicy-TLS-1-2-Ext-2018-06`)을 명시한다.

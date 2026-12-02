@@ -94,6 +94,8 @@ No modules.
 
 ## Usage
 
+실행 가능한 전체 샘플은 [tfmodule-examples/tfmodule-aws-alb](https://github.com/oniops/tfmodule-examples/tree/main/tfmodule-aws-alb) 를 참고 합니다.
+
 ```
 module "alb" {
   source = "git::https://github.com/oniops/tfmodule-aws-alb.git?ref=v1.3.0"
@@ -474,31 +476,22 @@ authenticate-oidc 는 `issuer`, `authorization_endpoint`, `token_endpoint`, `use
 
 ## Examples
 
-`example` 디렉터리에서 실행 가능한 예제를 제공 합니다.
+실행 가능한 예제는 [oniops/tfmodule-examples](https://github.com/oniops/tfmodule-examples) 저장소의 [tfmodule-aws-alb](https://github.com/oniops/tfmodule-examples/tree/main/tfmodule-aws-alb) 디렉터리에서 관리 합니다. 모듈을 사용할 때는 이 예제를 기준으로 시작 합니다. 예제는 이 모듈을 git 태그(`?ref=v1.3.0`)로 참조 합니다.
 
-| 경로 | 설명 |
+| 예제 | 설명 |
 | ---- | ---- |
-| `example/simple` | ALB + 보안 그룹 기본 구성 (리스너 없음) |
-| `example/alb-http` | HTTP 80 → HTTPS 301 리다이렉트, 8080 fixed-response 리스너 구성 |
-| `example/alb-https` | HTTP 80 리다이렉트 + HTTPS 443 리스너 (ACM 인증서, fixed-response) 구성 |
+| [simple](https://github.com/oniops/tfmodule-examples/tree/main/tfmodule-aws-alb/simple) | ALB + 보안 그룹 기본 구성 (리스너 없음) |
+| [alb-http](https://github.com/oniops/tfmodule-examples/tree/main/tfmodule-aws-alb/alb-http) | HTTP 80 → HTTPS 301 리다이렉트, 8080 fixed-response 리스너 구성 |
+| [alb-https](https://github.com/oniops/tfmodule-examples/tree/main/tfmodule-aws-alb/alb-https) | HTTP 80 리다이렉트 + HTTPS 443 리스너 (ACM 인증서, fixed-response) 구성 |
+
+각 예제에는 mock 테스트(`tests/*.tftest.hcl`)가 함께 포함되어 있습니다.
+
+## 테스트
+
+루트 `tests/` 에 `mock_provider "aws"` 기반 테스트가 있습니다. `command = plan` 으로만 실행되므로 AWS 자격증명과 실제 리소스가 필요 없습니다. Terraform 1.7 이상이 필요 합니다.
 
 ```
-cd example/simple
-terraform init
-terraform plan
-```
-
-예제 실행에는 AWS CLI 프로파일 (`terraform.tfvars` 의 `context.aws_profile`) 과 대상 계정의 VPC, 서브넷, ACM 인증서 등 data source 조회 환경이 필요 합니다.
-
-### Mock 테스트
-
-각 예제는 `tests/*.tftest.hcl` 에 `mock_provider "aws"` 기반 테스트를 포함 합니다. VPC, 서브넷, ACM 인증서 등 data source 는 자리표시자 값으로 대체되며 `command = plan` 으로만 실행되므로 AWS 자격증명과 실제 리소스가 필요 없습니다. Terraform 1.7 이상이 필요 합니다.
-
-```
-cd example/alb-https
 terraform init -backend=false
+terraform validate
 terraform test
 ```
-
-예제의 alb 모듈 source 는 로컬 모듈(`../../`)을 참조하므로 테스트는 현재 작업 중인 모듈 코드를 검증 합니다. 다른 프로젝트에서 예제를 사용할 때는 source 를 `git::https://github.com/oniops/tfmodule-aws-alb.git?ref=<태그>` 형식으로 변경 합니다.
- 
